@@ -33,7 +33,7 @@
 #include <linux/init.h>
 #include <linux/kernel.h>
 #include <linux/hdreg.h>
-#include <linux/genhd.h>
+#include <linux/blkdev.h>	/* genhd.h merged into blkdev.h in 5.18 */
 #include <linux/blkdev.h>
 #include <linux/kthread.h>
 #include <linux/version.h>
@@ -564,7 +564,7 @@ vcablk_disk_make_request_thread(void *data)
 		vcablk_disk_async_request(dev, req, vcablk_disk_thread_stop);
 	}
 	pr_debug("%s: Thread stop\n", __func__);
-	do_exit(0);
+	kthread_exit(0);
 	return 0;
 }
 
@@ -658,9 +658,9 @@ vcablk_disk_ack_irq(int irq, void *data)
  */
 
 static int
-vcablk_disk_open(struct block_device *bdev, fmode_t mode)
+vcablk_disk_open(struct gendisk *disk, blk_mode_t mode)
 {
-	struct vcablk_disk *dev = bdev->bd_disk->private_data;
+	struct vcablk_disk *dev = disk->private_data;
 	pr_debug("%s:\n", __func__);
 	spin_lock_irq(&dev->lock);
 	dev->ref_cnt++;
@@ -669,7 +669,7 @@ vcablk_disk_open(struct block_device *bdev, fmode_t mode)
 }
 
 static void
-vcablk_disk_release(struct gendisk *disk, fmode_t mode)
+vcablk_disk_release(struct gendisk *disk)
 {
 	struct vcablk_disk *dev = disk->private_data;
 	pr_debug("%s:\n", __func__);
@@ -739,6 +739,7 @@ vcablk_disk_stop(struct vcablk_disk *dev, bool force)
 
 		put_disk(dev->gdisk);
 		dev->gdisk = NULL;
+		blk_mq_free_tag_set(&dev->tag_set);
 	}
 	flush_work(&dev->request_completion_work);
 
@@ -813,7 +814,7 @@ vcablk_disk_destroy(struct vcablk_disk *dev)
  */
 
 int
-vcablk_disk_ioctl (struct block_device *bdev, fmode_t mode,
+vcablk_disk_ioctl (struct block_device *bdev, blk_mode_t mode,
 		unsigned int cmd, unsigned long arg)
 {
 	int err = 0;
@@ -847,11 +848,9 @@ static struct block_device_operations vcablk_ops = {
 	.getgeo		= vcablk_disk_getgeo
 };
 
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5,1,16) || LINUX_VERSION_CODE == KERNEL_VERSION(4,18,0) // the blk_status_t actually appeared in 4.13.x
-	static struct blk_mq_ops _mq_ops = {
-		.queue_rq = vcablk_disk_request_fn,
-	};
-#endif
+static const struct blk_mq_ops _mq_ops = {
+	.queue_rq = vcablk_disk_request_fn,
+};
 /*
  * Set up our internal device.
  * size - Size of device in bytes
@@ -962,29 +961,39 @@ vcablk_disk_create(struct vcablk_dev* fdev, int uniq_id, size_t size, bool read_
 
 	init_waitqueue_head(&dev->request_event);
 
-	disk = dev->gdisk = alloc_disk(VCA_BLK_MINORS);
-	if (!disk) {
-		pr_err("%s: alloc_disk failure\n", __func__);
-		err = -ENOMEM;
-		goto err;
-	}
-
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5,1,16) || LINUX_VERSION_CODE == KERNEL_VERSION(4,18,0) // the blk_status_t actually appeared in 4.13.x
-	disk->queue = dev->queue = blk_mq_init_sq_queue(&dev->tag_set, &_mq_ops,
-											BLKDEV_MAX_RQ,
-											BLK_MQ_F_SHOULD_MERGE); // BLKDEV_MAX_RQ is not a true limitation; quepe_depth may be set bigger here
-#else
-	disk->queue = dev->queue = blk_init_queue(vcablk_disk_request_fn, &dev->lock);
+	/* blk-mq single queue; 128 matches the old BLKDEV_MAX_RQ default */
+	memset(&dev->tag_set, 0, sizeof(dev->tag_set));
+	dev->tag_set.ops = &_mq_ops;
+	dev->tag_set.nr_hw_queues = 1;
+	dev->tag_set.queue_depth = 128;
+	dev->tag_set.numa_node = NUMA_NO_NODE;
+#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 14, 0)
+	dev->tag_set.flags = BLK_MQ_F_SHOULD_MERGE;	/* merging is unconditional since 6.14 */
 #endif
-	if (dev->queue == NULL) {
-		pr_err("%s: Can not allocate queue!\n", __func__);
-		err = -ENOMEM;
+	err = blk_mq_alloc_tag_set(&dev->tag_set);
+	if (err) {
+		pr_err("%s: blk_mq_alloc_tag_set failure %d\n", __func__, err);
 		goto err;
 	}
 
-	blk_queue_logical_block_size(dev->queue, dev->hardsect_size);
-	blk_queue_dma_alignment(dev->queue, 511);
-	dev->queue->queuedata = dev;
+	{
+		struct queue_limits lim = {
+			.logical_block_size = dev->hardsect_size,
+			.dma_alignment = 511,
+		};
+
+		disk = blk_mq_alloc_disk(&dev->tag_set, &lim, dev);
+	}
+	if (IS_ERR(disk)) {
+		pr_err("%s: blk_mq_alloc_disk failure %ld\n", __func__, PTR_ERR(disk));
+		err = PTR_ERR(disk);
+		disk = NULL;
+		blk_mq_free_tag_set(&dev->tag_set);
+		goto err;
+	}
+	dev->gdisk = disk;
+	dev->queue = disk->queue;
+	disk->minors = VCA_BLK_MINORS;
 
 	disk->major = vcablk_major;
 	disk->first_minor = uniq_id * VCA_BLK_MINORS;

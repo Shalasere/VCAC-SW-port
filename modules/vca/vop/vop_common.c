@@ -1169,7 +1169,7 @@ int sync_descriptors_dma_task(void *data)
 	}
 
 	complete(&cdev->vdm_complete);
-	do_exit(0);
+	kthread_exit(0);
 	return 0;
 }
 
@@ -1251,7 +1251,7 @@ static int sync_descriptors_read_task(void *data)
 	}
 
 	complete(&cdev->vrd_complete);
-	do_exit(0);
+	kthread_exit(0);
 	return 0;
 }
 
@@ -1260,7 +1260,7 @@ static int spin_for_used_descriptors_task(void *data)
 	struct vop_dev_common *cdev = (struct vop_dev_common *)data;
 	vop_spin_for_used_descriptors(cdev);
 	complete(&cdev->vsd_complete);
-	do_exit(0);
+	kthread_exit(0);
 	return 0;
 }
 
@@ -1367,7 +1367,7 @@ err:
 	complete(&cdev->vsd_complete);
 
 end:
-	do_exit(ret);
+	kthread_exit(ret);
 	return ret;
 }
 

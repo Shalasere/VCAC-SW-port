@@ -745,7 +745,7 @@ static int plx_pci_device_init(struct pci_dev *pdev)
 		goto disable_device;
 	}
 
-	rc = pci_set_dma_mask(pdev, DMA_BIT_MASK(64));
+	rc = dma_set_mask(&pdev->dev, DMA_BIT_MASK(64));
 	if (rc) {
 		dev_err(&pdev->dev, "Cannot set DMA mask\n");
 		goto release_regions;
@@ -975,7 +975,7 @@ static int plx_first_boot_mgr(void *plxdev)
 
 exit:
 	xdev->first_time_boot_mgr = false;
-	do_exit(err);
+	kthread_exit(err);
 	return err;
 }
 

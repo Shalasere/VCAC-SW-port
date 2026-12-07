@@ -32,13 +32,7 @@
 static struct file*
 file_open(const char* path, int flags, int rights)
 {
-	struct file* file = NULL;
-	mm_segment_t old_fs;
-	old_fs = get_fs();
-	set_fs(KERNEL_DS);
-	file = filp_open(path, flags | O_LARGEFILE, rights);
-	set_fs(old_fs);
-	return file;
+	return filp_open(path, flags | O_LARGEFILE, rights);
 }
 
 static void
@@ -51,36 +45,18 @@ static int
 file_read(struct file* file, unsigned long long offset, unsigned char* data,
 		unsigned int size)
 {
-	mm_segment_t old_fs;
-	int ret;
+	loff_t pos = offset;
 
-	old_fs = get_fs();
-	set_fs(KERNEL_DS);
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 14, 20)
-	ret = kernel_read(file, data, size, &offset);
-#else
-	ret = vfs_read(file, data, size, &offset);
-#endif
-	set_fs(old_fs);
-	return ret;
+	return kernel_read(file, data, size, &pos);
 }
 
 static int
 file_write(struct file* file, unsigned long long offset, unsigned char* data,
 		unsigned int size)
 {
-	mm_segment_t old_fs;
-	int ret;
+	loff_t pos = offset;
 
-	old_fs = get_fs();
-	set_fs(KERNEL_DS);
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 14, 20)
-	ret = kernel_write(file, data, size, &offset);
-#else
-	ret = vfs_write(file, data, size, &offset);
-#endif
-	set_fs(old_fs);
-	return ret;
+	return kernel_write(file, data, size, &pos);
 }
 
 static int
@@ -104,11 +80,11 @@ media_transfer_mem(struct vcablk_media *media, unsigned long sector,
 		return -EIO;
 	}
 
-	if (write) {
-		memcpy_toio(media->data.memory + offset, buffer, nbytes);
-	} else {
-		memcpy_toio(buffer, media->data.memory + offset, nbytes);
-	}
+	/* media->data.memory is vmalloc()ed RAM, not I/O memory */
+	if (write)
+		memcpy(media->data.memory + offset, buffer, nbytes);
+	else
+		memcpy(buffer, media->data.memory + offset, nbytes);
 
 	return 0;
 }
@@ -140,7 +116,7 @@ media_transfer_file(struct vcablk_media *media, unsigned long sector,
 	}
 
 	if (!likely(nbytes == nbytesdone)) {
-		pr_warning("%s: %s ERROR nbytes %lu nbytesdone %li\n",
+		pr_warn("%s: %s ERROR nbytes %lu nbytesdone %li\n",
 				media->file_path, __func__, nbytes, nbytesdone);
 	}
 

@@ -816,7 +816,7 @@ vcablk_bcknd_disk_make_request_thread(void *data)
 	atomic_dec(&bckd->threads_count);
 	wake_up(&bckd->threads_exit_wq);
 
-	do_exit(0);
+	kthread_exit(0);
 	return 0;
 }
 
@@ -880,7 +880,7 @@ exit:
 	pr_debug("%s: Transfer thread stop dev_id %i\n", __func__, bckd->bcknd_id);
 	atomic_dec(&bckd->threads_count);
 	wake_up(&bckd->threads_exit_wq);
-	do_exit(ret);
+	kthread_exit(ret);
 	return ret;
 }
 
@@ -1019,7 +1019,7 @@ vcablk_bcknd_disk_create(struct vcablk_bcknd_dev *bdev,
 	bckd->sectors_num = desc->size / bckd->hardsect_size;
 	size_bytes = (size_t)bckd->sectors_num * bckd->hardsect_size;
 	if (desc->size % bckd->hardsect_size) {
-		pr_warning("%s: size %lu is not multiple of sector size %i\n",
+		pr_warn("%s: size %lu is not multiple of sector size %i\n",
 				__func__, size_bytes, bckd->hardsect_size);
 	}
 	pr_debug("%s disk_id %i, size_org %llu, size_bytes %lu, "
