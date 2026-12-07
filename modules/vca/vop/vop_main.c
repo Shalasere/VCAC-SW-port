@@ -770,7 +770,8 @@ kfree:
 /*
  * match for a vop device with a specific desc pointer
  */
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 19, 0)
+/* device_find_child() match callback takes const data since 6.14 */
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 14, 0)
 static int vop_match_desc(struct device *dev, const void *data)
 #else
 static int vop_match_desc(struct device *dev, void *data)
