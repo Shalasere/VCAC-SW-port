@@ -182,7 +182,7 @@ vca_mgr_register_device(struct device *pdev, int id,
 	vca_dev->dev.bus = &vca_mgr_bus;
 
 	/* Assign a unique device index and hence name. */
-	ret = ida_simple_get(&vca_mgr_index_ida, 0, 0, GFP_KERNEL);
+	ret = ida_alloc(&vca_mgr_index_ida, GFP_KERNEL);
 	if (ret < 0)
 		goto free_vca_dev;
 
@@ -198,7 +198,7 @@ vca_mgr_register_device(struct device *pdev, int id,
 
 	return vca_dev;
 ida_remove:
-	ida_simple_remove(&vca_mgr_index_ida, vca_dev->index);
+	ida_free(&vca_mgr_index_ida, vca_dev->index);
 free_vca_dev:
 	kfree(vca_dev);
 	return ERR_PTR(ret);
@@ -210,7 +210,7 @@ void vca_mgr_unregister_device(struct vca_mgr_device *dev)
 	int index = dev->index; /* save for after device release */
 
 	device_unregister(&dev->dev);
-	ida_simple_remove(&vca_mgr_index_ida, index);
+	ida_free(&vca_mgr_index_ida, index);
 }
 EXPORT_SYMBOL_GPL(vca_mgr_unregister_device);
 

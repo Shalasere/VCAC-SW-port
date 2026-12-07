@@ -117,7 +117,7 @@ static u16 plx_map_src_to_offset(struct plx_device *xdev, int intr_src)
  * the interrupt.
  * @thread_fn: thread fn. corresponding to the handler
  * @data: Private data of the requester.
- * Return id of the registered callback, or -ENOMEM, or the (negative) error returned by ida_simple_get().
+ * Return id of the registered callback, or -ENOMEM, or the (negative) error returned by ida_alloc().
  */
 static int plx_register_intr_callback(struct plx_device *xdev,
 			   u8 idx, irq_handler_t handler,
@@ -138,8 +138,7 @@ static int plx_register_intr_callback(struct plx_device *xdev,
 	intr_cb->thread_fn = thread_fn;
 	intr_cb->data = data;
 	intr_cb->name = NULL;
-	intr_cb->cb_id = ida_simple_get(&xdev->irq_info.cb_ida,
-		0, 0, GFP_KERNEL);
+	intr_cb->cb_id = ida_alloc(&xdev->irq_info.cb_ida, GFP_KERNEL);
 	if (intr_cb->cb_id < 0) {
 		dev_err(&xdev->pdev->dev, "No available callback entries for use\n");
 		rc = intr_cb->cb_id;
@@ -203,7 +202,7 @@ static u8 plx_unregister_intr_callback(struct plx_device *xdev, u32 idx)
 			intr_cb = list_entry(pos, struct plx_intr_cb, list);
 			if (intr_cb->cb_id == idx) {
 				list_del(pos);
-				ida_simple_remove(&xdev->irq_info.cb_ida,
+				ida_free(&xdev->irq_info.cb_ida,
 						  intr_cb->cb_id);
 				if (intr_cb->name)
 					kfree(intr_cb->name);
@@ -266,7 +265,7 @@ static void plx_release_callbacks(struct plx_device *xdev)
 		list_for_each_safe(pos, tmp, &xdev->irq_info.cb_list[i]) {
 			intr_cb = list_entry(pos, struct plx_intr_cb, list);
 			list_del(pos);
-			ida_simple_remove(&xdev->irq_info.cb_ida,
+			ida_free(&xdev->irq_info.cb_ida,
 					  intr_cb->cb_id);
 			kfree(intr_cb);
 		}

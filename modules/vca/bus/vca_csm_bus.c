@@ -181,7 +181,7 @@ vca_csm_register_device(struct device *pdev, int id, struct vca_csm_hw_ops *hw_o
 	cdev->dev.bus = &vca_csm_bus;
 
 	/* Assign a unique device index and hence name. */
-	ret = ida_simple_get(&vca_csm_index_ida, 0, 0, GFP_KERNEL);
+	ret = ida_alloc(&vca_csm_index_ida, GFP_KERNEL);
 	if (ret < 0)
 		goto free_cdev;
 
@@ -197,7 +197,7 @@ vca_csm_register_device(struct device *pdev, int id, struct vca_csm_hw_ops *hw_o
 
 	return cdev;
 ida_remove:
-	ida_simple_remove(&vca_csm_index_ida, cdev->index);
+	ida_free(&vca_csm_index_ida, cdev->index);
 free_cdev:
 	kfree(cdev);
 	return ERR_PTR(ret);
@@ -209,7 +209,7 @@ void vca_csm_unregister_device(struct vca_csm_device *dev)
 	int index = dev->index; /* save for after device release */
 
 	device_unregister(&dev->dev);
-	ida_simple_remove(&vca_csm_index_ida, index);
+	ida_free(&vca_csm_index_ida, index);
 }
 EXPORT_SYMBOL_GPL(vca_csm_unregister_device);
 

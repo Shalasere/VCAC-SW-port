@@ -698,10 +698,10 @@ static int plx_device_create(struct plx_device **xdevp, struct pci_dev *pdev)
 		goto finish;
 	}
 
-	xdev->id = ida_simple_get(&g_plx_ida, 0, VCA_MAX_NUM_CPUS, GFP_KERNEL);
+	xdev->id = ida_alloc_max(&g_plx_ida, VCA_MAX_NUM_CPUS - 1, GFP_KERNEL);
 	if (xdev->id < 0) {
 		rc = xdev->id;
-		dev_err(&pdev->dev, "ida_simple_get failed rc %d\n", rc);
+		dev_err(&pdev->dev, "ida_alloc_max failed rc %d\n", rc);
 		goto ida_fail;
 	}
 
@@ -720,7 +720,7 @@ finish:
  */
 static void plx_device_destroy(struct plx_device *xdev)
 {
-	ida_simple_remove(&g_plx_ida, xdev->id);
+	ida_free(&g_plx_ida, xdev->id);
 	kfree(xdev);
 }
 

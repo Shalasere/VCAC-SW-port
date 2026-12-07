@@ -770,7 +770,11 @@ kfree:
 /*
  * match for a vop device with a specific desc pointer
  */
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 19, 0)
+static int vop_match_desc(struct device *dev, const void *data)
+#else
 static int vop_match_desc(struct device *dev, void *data)
+#endif
 {
 #if LINUX_VERSION_CODE < KERNEL_VERSION(3, 7, 0) && !defined(dev_to_virtio)
 #define dev_to_virtio(dev) container_of(dev, struct virtio_device, dev)

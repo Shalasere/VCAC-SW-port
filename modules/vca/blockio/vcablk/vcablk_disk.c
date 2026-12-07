@@ -679,9 +679,16 @@ vcablk_disk_release(struct gendisk *disk)
 }
 
 static int
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 19, 0)
+vcablk_disk_getgeo(struct gendisk *disk, struct hd_geometry *geo)
+#else
 vcablk_disk_getgeo(struct block_device *bdev, struct hd_geometry *geo)
+#endif
 {
-	struct vcablk_disk *dev = bdev->bd_disk->private_data;
+#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 19, 0)
+	struct gendisk *disk = bdev->bd_disk;
+#endif
+	struct vcablk_disk *dev = disk->private_data;
 	if (dev->gdisk) {
 		pr_debug("%s: %s size %lu\n",
 				__func__, dev->gdisk->disk_name, dev->size_bytes);
@@ -823,7 +830,11 @@ vcablk_disk_ioctl (struct block_device *bdev, blk_mode_t mode,
 	switch(cmd) {
 	case HDIO_GETGEO: {
 		struct hd_geometry geo;
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 19, 0)
+		vcablk_disk_getgeo(bdev->bd_disk, &geo);
+#else
 		vcablk_disk_getgeo(bdev, &geo);
+#endif
 		if (copy_to_user(argp, &geo, sizeof(geo))) {
 			err = -EFAULT;
 		}
