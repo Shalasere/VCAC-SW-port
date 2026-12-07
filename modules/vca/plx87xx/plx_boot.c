@@ -36,35 +36,53 @@ static inline struct plx_device *vpdev_to_xdev(struct vop_device *vpdev)
 	return dev_get_drvdata(vpdev->dev.parent);
 }
 
-static dma_addr_t
-_plx_dma_map_page(struct device *dev, struct page *page,
-		  unsigned long offset, size_t size,
-		  enum dma_data_direction dir, vca_dma_attrs attrs)
+/*
+ * DMA ops for the virtual VOP devices: every mapping made on a VOP device is
+ * forwarded to the PLX PCI function that actually does the DMA, so it goes
+ * through that device's IOMMU domain (VT-d) and DMA mask.
+ * Kernel 6.19 replaced dma_map_ops.map_page/unmap_page with map_phys/unmap_phys.
+ */
+static struct device *_plx_dma_pdev(struct device *dev)
 {
-	void *va = phys_to_virt(page_to_phys(page)) + offset;
 	struct vop_device *vpdev = dev_get_drvdata(dev);
-	struct plx_device *xdev = vpdev_to_xdev(vpdev);
 
-	(void) sizeof(attrs);
-	return pci_map_single(xdev->pdev, va, size, dir);
+	return &vpdev_to_xdev(vpdev)->pdev->dev;
 }
 
-static void
-_plx_dma_unmap_page(struct device *dev, dma_addr_t dma_addr,
-		    size_t size, enum dma_data_direction dir,
-		    vca_dma_attrs attrs)
+static void _plx_dma_unmap(struct device *dev, dma_addr_t dma_addr, size_t size,
+			   enum dma_data_direction dir, unsigned long attrs)
 {
-	struct vop_device *vpdev = dev_get_drvdata(dev);
-	struct plx_device *xdev = vpdev_to_xdev(vpdev);
+	dma_unmap_single_attrs(_plx_dma_pdev(dev), dma_addr, size, dir, attrs);
+}
 
-	(void) sizeof(attrs);
-	pci_unmap_single(xdev->pdev, dma_addr, size, dir);
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 19, 0)
+static dma_addr_t _plx_dma_map_phys(struct device *dev, phys_addr_t phys,
+				    size_t size, enum dma_data_direction dir,
+				    unsigned long attrs)
+{
+	return dma_map_single_attrs(_plx_dma_pdev(dev), phys_to_virt(phys),
+				    size, dir, attrs);
+}
+
+struct dma_map_ops _plx_dma_ops = {
+	.map_phys = _plx_dma_map_phys,
+	.unmap_phys = _plx_dma_unmap,
+};
+#else
+static dma_addr_t _plx_dma_map_page(struct device *dev, struct page *page,
+				    unsigned long offset, size_t size,
+				    enum dma_data_direction dir,
+				    unsigned long attrs)
+{
+	return dma_map_single_attrs(_plx_dma_pdev(dev),
+				    page_address(page) + offset, size, dir, attrs);
 }
 
 struct dma_map_ops _plx_dma_ops = {
 	.map_page = _plx_dma_map_page,
-	.unmap_page = _plx_dma_unmap_page,
+	.unmap_page = _plx_dma_unmap,
 };
+#endif
 
 /* Initialize the VCA bootparams */
 void plx_bootparam_init(struct plx_device *xdev)

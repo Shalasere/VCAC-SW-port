@@ -87,22 +87,22 @@ static inline int vca_csa_id_match(const struct vca_csa_device *dev,
  * This looks through all the IDs a driver claims to support.  If any of them
  * match, we return 1 and the kernel will call vca_csa_dev_probe().
  */
-static int vca_csa_dev_match(struct device *dv, struct device_driver *dr)
+static int vca_csa_dev_match(struct device *dv, const struct device_driver *dr)
 {
 	unsigned int i;
 	struct vca_csa_device *dev = dev_to_vca_csa(dv);
 	const struct vca_csa_device_id *ids;
 
-	ids = drv_to_vca_csa(dr)->id_table;
+	ids = drv_to_vca_csa((struct device_driver *)dr)->id_table;
 	for (i = 0; ids[i].device; i++)
 		if (vca_csa_id_match(dev, &ids[i]))
 			return 1;
 	return 0;
 }
 
-static int vca_csa_uevent(struct device *dv, struct kobj_uevent_env *env)
+static int vca_csa_uevent(const struct device *dv, struct kobj_uevent_env *env)
 {
-	struct vca_csa_device *dev = dev_to_vca_csa(dv);
+	struct vca_csa_device *dev = dev_to_vca_csa((struct device *)dv);
 
 	return add_uevent_var(env, "MODALIAS=vca_csa:d%08Xv%08X",
 			      dev->id.device, dev->id.vendor);
@@ -121,13 +121,12 @@ static int vca_csa_dev_probe(struct device *d)
 	return err;
 }
 
-static int vca_csa_dev_remove(struct device *d)
+static void vca_csa_dev_remove(struct device *d)
 {
 	struct vca_csa_device *dev = dev_to_vca_csa(d);
 	struct vca_csa_driver *drv = drv_to_vca_csa(dev->dev.driver);
 
 	drv->remove(dev);
-	return 0;
 }
 
 struct bus_type vca_csa_bus = {

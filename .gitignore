@@ -16,3 +16,11 @@ cscope*.out
 cscope.out
 modules.order
 tags
+modules/.*.cmd
+modules/**/.*.cmd
+*.o
+*.ko
+*.mod
+*.mod.c
+modules.order
+Module.symvers

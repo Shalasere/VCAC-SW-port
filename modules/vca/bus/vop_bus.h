@@ -27,6 +27,7 @@
  * implementation.
  */
 #include <linux/dmaengine.h>
+#include <linux/dma-map-ops.h>	/* struct dma_map_ops (internal since 5.10) */
 #include <linux/irqreturn.h>
 
 struct vop_device_id {
