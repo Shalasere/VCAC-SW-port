@@ -102,10 +102,13 @@ enum unix_ownership_kind {
 	GROUP
 };
 
+/* Bounded copy that always NUL-terminates (same semantics as before, but
+ * without the strncpy pattern gcc >= 8 flags with -Wstringop-truncation). */
 #define STRCPY_S(dest, src, size) \
 	do { \
-		strncpy(dest, src, size-1); \
-		(dest)[(size) - 1] = '\0'; \
+		size_t _strcpy_s_n = strnlen((src), (size) - 1); \
+		memcpy((dest), (src), _strcpy_s_n); \
+		(dest)[_strcpy_s_n] = '\0'; \
 	} while(0)
 
 #define _STR(s) #s

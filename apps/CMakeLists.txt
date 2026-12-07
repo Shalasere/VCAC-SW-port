@@ -92,6 +92,7 @@ if("x_${OS}" STREQUAL "x_CENTOS")
 	#set(Boost_USE_MULTITHREADED ON)	# CentOS: boots MT-safe library in libboost-thread-dev is boost-thread-mt.*
 elseif("x_${OS}" STREQUAL "x_UBUNTU" OR "x_${OS}" STREQUAL "x_DEBIAN")
 	set(Boost_USE_MULTITHREADED OFF)	# Ubuntu: the -mt suffix has been removed. The installed libboost-thread-dev libraries are MT-safe
+	set(Boost_USE_STATIC_RUNTIME OFF)	# Debian/Ubuntu ship static Boost built against the shared C++ runtime only
 endif()
 unset(Boost_INCLUDE_DIRS CACHE)		# unnecessary?
 unset(Boost_LIBRARY_DIRS CACHE)		# unnecessary?
