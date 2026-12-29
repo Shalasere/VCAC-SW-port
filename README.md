@@ -1,4 +1,15 @@
 # VCAC-SW
+
+## VCA2 modern-kernel forward port
+
+This is a development fork of the discontinued [OpenVisualCloud/VCAC-SW](https://github.com/OpenVisualCloud/VCAC-SW) project. The `port-6.12` branch preserves local host-driver and userspace compatibility work for Linux 6.12 and 6.19.
+
+For the later VCA2 hardware bring-up, DKMS packaging, DMA-read and requester-ID fixes, node lifecycle tooling, and recorded hardware tests, start with [intel-vca2-dkms](https://github.com/Shalasere/intel-vca2-dkms). The experiments and engineering notes are in [vca2-tools](https://github.com/Shalasere/vca2-tools).
+
+This repository preserves the earlier porting route. The original Intel documentation below is retained for reference and is not a claim that its historical deployment instructions have been revalidated on modern systems.
+
+## Original upstream documentation
+
 ## Notice
 DISCONTINUATION OF PROJECT.  
 This project will no longer be maintained by Intel.  Intel will not provide or guarantee development of or support for this project, including but not limited to, maintenance, bug fixes, new releases or updates.  Patches to this project are no longer accepted by Intel. If you have an ongoing need to use this project, are interested in independently developing it, or would like to maintain patches for the community, please create your own fork of the project.
